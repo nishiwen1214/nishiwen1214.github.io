@@ -24,8 +24,6 @@ document.addEventListener('keydown', (event) => {
 const sections = [...document.querySelectorAll('main section[id]')];
 const navLinks = [...navigation.querySelectorAll('a')];
 
-const petButton = document.querySelector('.pet-button');
-const petReply = document.querySelector('.pet-reply');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const secretCat = document.querySelector('.mascot-note');
 if (secretCat) {
@@ -119,31 +117,6 @@ if (secretCat) {
   document.addEventListener('keydown', event => { if (event.key === 'Escape') hideReply(); });
   reducedMotion.addEventListener('change', stopEscape);
 }
-if (petButton && petReply) {
-  const replies = ['喵，收到你的摸摸啦。', '伸个懒腰，再想一个好问题。', '今天也要保持好奇心。', '论文可以慢慢读，猫可以再摸一下。'];
-  let petCount = 0;
-  petButton.hidden = false;
-  petButton.addEventListener('click', () => {
-    petReply.textContent = replies[petCount % replies.length];
-    petCount += 1;
-    petButton.textContent = petCount % 2 ? '再摸一下 ♡' : '摸摸舒芙蕾 ♡';
-    if (!reducedMotion.matches) {
-      const card = petButton.closest('.mascot-card');
-      const photo = card.querySelector('.member-photo');
-      photo.getAnimations().forEach(animation => animation.cancel());
-      photo.animate([{transform:'rotate(0deg)'}, {transform:'rotate(-3deg) scale(1.04)'}, {transform:'rotate(3deg) scale(1.04)'}, {transform:'rotate(0deg)'}], {duration:600, easing:'ease-in-out'});
-      if (card.querySelectorAll('.pet-spark').length < 5) {
-        const spark = document.createElement('span');
-        spark.className = 'pet-spark';
-        spark.setAttribute('aria-hidden', 'true');
-        spark.textContent = petCount % 2 ? '♡' : '✧';
-        card.appendChild(spark);
-        const animation = spark.animate([{opacity:0,transform:'translate(-50%, 0) scale(.6)'}, {opacity:1,offset:.25}, {opacity:0,transform:'translate(-50%, -65px) scale(1.3)'}], {duration:950,easing:'ease-out'});
-        animation.finished.finally(() => spark.remove());
-      }
-    }
-  });
-}
 
 document.querySelectorAll('.publication-list > li').forEach((item) => {
   const paragraph = item.querySelector('p');
@@ -165,9 +138,69 @@ document.querySelectorAll('.publication-list > li').forEach((item) => {
   item.replaceChildren(heading, authors, details);
 });
 
+const paperTools = document.querySelector('.paper-tools');
+if (paperTools) {
+  const search = paperTools.querySelector('input');
+  const reset = paperTools.querySelector('button');
+  const papers = Array.from(document.querySelectorAll('.publication-list > li'), item => ({
+    item, text: item.innerText.toLowerCase()
+  }));
+  function filterPapers() {
+    const words = search.value.toLowerCase().trim().split(/\s+/);
+    let count = 0;
+    for (const {item, text} of papers) {
+      item.hidden = !words.every(word => text.includes(word));
+      if (!item.hidden) count++;
+    }
+    paperTools.querySelector('output').textContent = count ? count + ' / ' + papers.length : '无匹配 / No results';
+    reset.hidden = !search.value;
+  }
+  search.addEventListener('input', filterPapers);
+  reset.addEventListener('click', () => { search.value = ''; filterPapers(); search.focus(); });
+  paperTools.hidden = false;
+  filterPapers();
+}
+
+// A layered network converges into a pair of helical strands.
+const field = document.querySelector('.field');
+if (field) {
+  function draw(tag, attrs) {
+    const el = document.createElementNS(field.namespaceURI, tag);
+    for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+    field.append(el);
+  }
+  const point = (i, phase) => {
+    const t = i / 112;
+    const angle = t * 11 + phase;
+    return [12 + 636*t, 165 + 54*Math.cos(6*t) + 65*Math.sin(angle)];
+  };
+  for (let i = 0; i <= 112; i += 4) {
+    const [x,y] = point(i,0);
+    draw('line',{x1:x,y1:y,x2:x,y2:point(i,Math.PI)[1],opacity:.28});
+  }
+  for (let j = 0; j < 24; j++) {
+    const path = Array.from({length:113}, (_,i) => point(i, Math.PI*(j%2) + Math.floor(j/2)*.042));
+    draw('polyline',{points:path.join(' '),stroke:j%2 ? '#368999' : '#7751a6',opacity:.35});
+  }
+  let previous = [];
+  for (let col = 0; col < 5; col++) {
+    const layer = [];
+    for (let row = 0; row < 5 + col; row++) {
+      const x = 26 + col*48;
+      const y = 182 + (row-2-col/2)*31;
+      for (const [x1,y1] of previous) {
+        if (Math.abs(y1-y)<85) draw('line',{x1,y1,x2:x,y2:y,opacity:.26});
+      }
+      draw('circle',{cx:x,cy:y,r:row%3 ? 2.4 : 3.8,fill:col%2 ? '#5899a6' : '#8963b1',stroke:'white'});
+      layer.push([x,y]);
+    }
+    previous = layer;
+  }
+}
+
 // Only track the pointer while it is over a panel; no permanent animation loop.
 const precisePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
-document.querySelectorAll('.project-card, .member-card, .service-card, .hero-track, .portrait-wrap').forEach(panel => {
+document.querySelectorAll('.project-card, .member-card, .service-card, .hero-track').forEach(panel => {
   panel.classList.add('interactive-panel');
   const light = document.createElement('span');
   light.className = 'panel-light';
@@ -198,8 +231,8 @@ document.querySelectorAll('.project-card, .member-card, .service-card, .hero-tra
       const y = Math.max(0, Math.min(1, (pointer.y - bounds.top) / bounds.height));
       panel.style.setProperty('--pointer-x', `${x * 100}%`);
       panel.style.setProperty('--pointer-y', `${y * 100}%`);
-      panel.style.setProperty('--tilt-x', `${(0.5 - y) * 3}deg`);
-      panel.style.setProperty('--tilt-y', `${(x - 0.5) * 3}deg`);
+      panel.style.setProperty('--tilt-x', `${(0.5 - y) * 1.2}deg`);
+      panel.style.setProperty('--tilt-y', `${(x - 0.5) * 1.2}deg`);
       panel.classList.add('is-tracking');
     });
   });
