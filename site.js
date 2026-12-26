@@ -135,6 +135,9 @@ document.querySelectorAll('.publication-list > li').forEach((item) => {
   while (paragraph.firstChild) details.appendChild(paragraph.firstChild);
   const first = details.firstChild;
   if (first?.nodeType === Node.TEXT_NODE) first.textContent = first.textContent.replace(/^\s*[,，.]\s*/, '');
+  for (const node of details.childNodes) {
+    if (node.nodeType === Node.TEXT_NODE) node.textContent = node.textContent.replace(/CCF ([ABC])/g, 'CCF\u00a0$1');
+  }
   item.replaceChildren(heading, authors, details);
 });
 
@@ -142,114 +145,39 @@ const paperTools = document.querySelector('.paper-tools');
 if (paperTools) {
   const search = paperTools.querySelector('input');
   const reset = paperTools.querySelector('button');
+  const yearFilter = paperTools.querySelector('select');
   const papers = Array.from(document.querySelectorAll('.publication-list > li'), item => ({
-    item, text: item.innerText.toLowerCase()
+    item, text: item.innerText.toLowerCase().replace(/\s+/g, ' '),
+    year: item.querySelector('.pub-details')?.textContent.match(/\b20\d{2}\b/)?.[0]
   }));
+  for (const year of [...new Set(papers.map(p => p.year).filter(Boolean))].sort().reverse()) {
+    yearFilter.add(new Option(year, year));
+  }
+  yearFilter.addEventListener('change', filterPapers);
   function filterPapers() {
     const words = search.value.toLowerCase().trim().split(/\s+/);
     let count = 0;
-    for (const {item, text} of papers) {
-      item.hidden = !words.every(word => text.includes(word));
+    for (const {item, text, year} of papers) {
+      item.hidden = (yearFilter.value && yearFilter.value !== year) || !words.every(word => text.includes(word));
       if (!item.hidden) count++;
     }
     paperTools.querySelector('output').textContent = count ? count + ' / ' + papers.length : '无匹配 / No results';
-    reset.hidden = !search.value;
+    reset.hidden = !search.value && !yearFilter.value;
   }
   search.addEventListener('input', filterPapers);
-  reset.addEventListener('click', () => { search.value = ''; filterPapers(); search.focus(); });
+  reset.addEventListener('click', () => { yearFilter.value = ''; search.value = ''; filterPapers(); search.focus(); });
   paperTools.hidden = false;
   filterPapers();
 }
 
-// A layered network converges into a pair of helical strands.
-const field = document.querySelector('.field');
-if (field) {
-  function draw(tag, attrs) {
-    const el = document.createElementNS(field.namespaceURI, tag);
-    for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
-    field.append(el);
-  }
-  const point = (i, phase) => {
-    const t = i / 112;
-    const angle = t * 11 + phase;
-    return [12 + 636*t, 165 + 54*Math.cos(6*t) + 65*Math.sin(angle)];
-  };
-  for (let i = 0; i <= 112; i += 4) {
-    const [x,y] = point(i,0);
-    draw('line',{x1:x,y1:y,x2:x,y2:point(i,Math.PI)[1],opacity:.28});
-  }
-  for (let j = 0; j < 24; j++) {
-    const path = Array.from({length:113}, (_,i) => point(i, Math.PI*(j%2) + Math.floor(j/2)*.042));
-    draw('polyline',{points:path.join(' '),stroke:j%2 ? '#368999' : '#7751a6',opacity:.35});
-  }
-  let previous = [];
-  for (let col = 0; col < 5; col++) {
-    const layer = [];
-    for (let row = 0; row < 5 + col; row++) {
-      const x = 26 + col*48;
-      const y = 182 + (row-2-col/2)*31;
-      for (const [x1,y1] of previous) {
-        if (Math.abs(y1-y)<85) draw('line',{x1,y1,x2:x,y2:y,opacity:.26});
-      }
-      draw('circle',{cx:x,cy:y,r:row%3 ? 2.4 : 3.8,fill:col%2 ? '#5899a6' : '#8963b1',stroke:'white'});
-      layer.push([x,y]);
-    }
-    previous = layer;
+
+function markSection() {
+  const current = sections.filter(section => section.getBoundingClientRect().top <= 125).pop() || sections[0];
+  for (const link of navLinks) {
+    if (link.hash === '#' + current.id) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
   }
 }
-
-// Only track the pointer while it is over a panel; no permanent animation loop.
-const precisePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
-document.querySelectorAll('.project-card, .member-card, .service-card, .hero-track').forEach(panel => {
-  panel.classList.add('interactive-panel');
-  const light = document.createElement('span');
-  light.className = 'panel-light';
-  light.setAttribute('aria-hidden', 'true');
-  panel.appendChild(light);
-  let frame = 0;
-  let bounds;
-  let pointer;
-  const reset = () => {
-    cancelAnimationFrame(frame);
-    frame = 0;
-    bounds = null;
-    panel.classList.remove('is-tracking');
-    ['--pointer-x','--pointer-y','--tilt-x','--tilt-y'].forEach(name => panel.style.removeProperty(name));
-  };
-  panel.addEventListener('pointerenter', event => {
-    if (event.pointerType === 'touch' || !precisePointer.matches || reducedMotion.matches) return;
-    bounds = panel.getBoundingClientRect();
-  });
-  panel.addEventListener('pointermove', event => {
-    if (!bounds || !precisePointer.matches || reducedMotion.matches) return;
-    pointer = {x: event.clientX, y: event.clientY};
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      if (!bounds) return;
-      const x = Math.max(0, Math.min(1, (pointer.x - bounds.left) / bounds.width));
-      const y = Math.max(0, Math.min(1, (pointer.y - bounds.top) / bounds.height));
-      panel.style.setProperty('--pointer-x', `${x * 100}%`);
-      panel.style.setProperty('--pointer-y', `${y * 100}%`);
-      panel.style.setProperty('--tilt-x', `${(0.5 - y) * 1.2}deg`);
-      panel.style.setProperty('--tilt-y', `${(x - 0.5) * 1.2}deg`);
-      panel.classList.add('is-tracking');
-    });
-  });
-  panel.addEventListener('pointerleave', reset);
-  panel.addEventListener('pointercancel', reset);
-  reducedMotion.addEventListener('change', reset);
-  precisePointer.addEventListener('change', reset);
-});
-
-if ('IntersectionObserver' in window) {
-  const observer = new IntersectionObserver((entries) => {
-    const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-    if (!visible) return;
-    navLinks.forEach((link) => {
-      if (link.getAttribute('href') === `#${visible.target.id}`) link.setAttribute('aria-current', 'true');
-      else link.removeAttribute('aria-current');
-    });
-  }, { rootMargin: '-90px 0px -55% 0px', threshold: [0, 0.2, 0.5] });
-  sections.forEach((section) => observer.observe(section));
-}
+window.addEventListener('scroll', markSection, { passive: true });
+window.addEventListener('resize', markSection);
+markSection();
