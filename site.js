@@ -146,12 +146,14 @@ if (paperTools) {
   const search = paperTools.querySelector('input');
   const reset = paperTools.querySelector('button');
   const yearFilter = paperTools.querySelector('select');
+  const earlier = '≤ 2023';
+  const groupYear = year => Number(year) < 2024 ? earlier : year;
   const papers = Array.from(document.querySelectorAll('.publication-list > li'), item => ({
     item, text: item.innerText.toLowerCase().replace(/\s+/g, ' '),
-    year: item.querySelector('.pub-details')?.textContent.match(/\b20\d{2}\b/)?.[0]
+    year: groupYear(item.querySelector('.pub-details')?.textContent.match(/\b20\d{2}\b/)?.[0])
   }));
-  for (const year of [...new Set(papers.map(p => p.year).filter(Boolean))].sort().reverse()) {
-    yearFilter.add(new Option(year, year));
+  for (const year of [...new Set(papers.map(p => p.year).filter(Boolean))].sort((a, b) => a === earlier ? 1 : b === earlier ? -1 : Number(b) - Number(a))) {
+    yearFilter.add(new Option(year === earlier ? '2023 及以前 / ≤ 2023' : year, year));
   }
   yearFilter.addEventListener('change', filterPapers);
   function filterPapers() {

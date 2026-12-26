@@ -248,3 +248,6 @@ body { background:#fff; }
   .publication-list .pub-title { font-size:18px; }
   .publication-list .pub-authors,.publication-list .pub-details { font-size:14px; }
 }
+@media(min-width:621px) and (max-width:800px) {
+  .publication-list > li[data-year="≤ 2023"]::before { font-size:17px; line-height:1.5; }
+}
