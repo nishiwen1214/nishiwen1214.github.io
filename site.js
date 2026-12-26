@@ -157,9 +157,15 @@ if (paperTools) {
   function filterPapers() {
     const words = search.value.toLowerCase().trim().split(/\s+/);
     let count = 0;
+    let previousYear;
     for (const {item, text, year} of papers) {
       item.hidden = (yearFilter.value && yearFilter.value !== year) || !words.every(word => text.includes(word));
-      if (!item.hidden) count++;
+      item.removeAttribute('data-year');
+      if (!item.hidden) {
+        if (year && year !== previousYear) item.dataset.year = year;
+        previousYear = year;
+        count++;
+      }
     }
     paperTools.querySelector('output').textContent = count ? count + ' / ' + papers.length : '无匹配 / No results';
     reset.hidden = !search.value && !yearFilter.value;
@@ -171,10 +177,47 @@ if (paperTools) {
 }
 
 
+// A layered network converges into a pair of helical strands.
+const field = document.querySelector('.field');
+if (field) {
+  function draw(tag, attrs) {
+    const el = document.createElementNS(field.namespaceURI, tag);
+    for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+    field.append(el);
+  }
+  const point = (i, phase) => {
+    const t = i / 112;
+    const angle = t * 11 + phase;
+    return [12 + 636*t, 165 + 54*Math.cos(6*t) + 65*Math.sin(angle)];
+  };
+  for (let i = 0; i <= 112; i += 4) {
+    const [x,y] = point(i,0);
+    draw('line',{x1:x,y1:y,x2:x,y2:point(i,Math.PI)[1],opacity:.28});
+  }
+  for (let j = 0; j < 24; j++) {
+    const path = Array.from({length:113}, (_,i) => point(i, Math.PI*(j%2) + Math.floor(j/2)*.042));
+    draw('polyline',{points:path.join(' '),stroke:j%2 ? '#368999' : '#7751a6',opacity:.35});
+  }
+  let previous = [];
+  for (let col = 0; col < 5; col++) {
+    const layer = [];
+    for (let row = 0; row < 5 + col; row++) {
+      const x = 26 + col*48;
+      const y = 182 + (row-2-col/2)*31;
+      for (const [x1,y1] of previous) {
+        if (Math.abs(y1-y)<85) draw('line',{x1,y1,x2:x,y2:y,opacity:.26});
+      }
+      draw('circle',{cx:x,cy:y,r:row%3 ? 2.4 : 3.8,fill:col%2 ? '#5899a6' : '#8963b1',stroke:'white'});
+      layer.push([x,y]);
+    }
+    previous = layer;
+  }
+}
+
 function markSection() {
   const current = sections.filter(section => section.getBoundingClientRect().top <= 125).pop() || sections[0];
   for (const link of navLinks) {
-    if (link.hash === '#' + current.id) link.setAttribute('aria-current', 'location');
+    if (link.hash === '#' + current.id) link.setAttribute('aria-current', 'true');
     else link.removeAttribute('aria-current');
   }
 }
